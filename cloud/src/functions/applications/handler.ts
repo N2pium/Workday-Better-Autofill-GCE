@@ -157,10 +157,24 @@ export function computeInsights(
   };
 }
 
+/** When each status was first set: one top-level attribute per status (statusAt_<status>),
+ *  so a single update can set it with if_not_exists and no map has to exist first. */
+const STATUS_AT = 'statusAt_';
+
 const view = (item: Record<string, unknown>) => {
   const { pk: _pk, sk: _sk, type: _type, ...rest } = item;
   // A DynamoDB string set arrives as a JS Set, which JSON.stringify turns into {}.
   if (rest.statusHistory instanceof Set) rest.statusHistory = [...rest.statusHistory].sort();
+  // statusDates: { applied: ISO, screening: ISO, ... }. Records from before dates were
+  // kept date Applied from appliedAt and leave later stages undated.
+  const statusDates: Record<string, string> = {};
+  for (const [k, v] of Object.entries(rest)) {
+    if (!k.startsWith(STATUS_AT)) continue;
+    if (typeof v === 'string') statusDates[k.slice(STATUS_AT.length)] = v;
+    delete rest[k];
+  }
+  if (!statusDates.applied && typeof rest.appliedAt === 'string') statusDates.applied = rest.appliedAt;
+  rest.statusDates = statusDates;
   return rest;
 };
 
@@ -218,6 +232,8 @@ export const handler = handle(async (event: Event) => {
         appliedAt: body.appliedAt ?? now.toISOString(),
         // Every status the application has held, so the flow chart knows where a rejection happened.
         statusHistory: new Set([body.status]),
+        [STATUS_AT + 'applied']: body.appliedAt ?? now.toISOString(),
+        ...(body.status !== 'applied' ? { [STATUS_AT + body.status]: now.toISOString() } : {}),
         createdAt: now.toISOString(),
         updatedAt: now.toISOString(),
       };
@@ -236,6 +252,12 @@ export const handler = handle(async (event: Event) => {
         values[`:v${i}`] = v;
         return `#f${i} = :v${i}`;
       });
+      if (body.status) {
+        // First time in this status: remember when. A later return keeps the first date.
+        names['#sat'] = STATUS_AT + body.status;
+        values[':sat'] = fields.updatedAt;
+        sets.push('#sat = if_not_exists(#sat, :sat)');
+      }
       let expression = `SET ${sets.join(', ')}`;
       if (body.status) {
         names['#hist'] = 'statusHistory';
@@ -272,6 +294,7 @@ export const handler = handle(async (event: Event) => {
         }
         if (body.status) history.add(body.status);
         const updated: Record<string, unknown> = { ...old, ...fields };
+        if (body.status && typeof old[STATUS_AT + body.status] !== 'string') updated[STATUS_AT + body.status] = fields.updatedAt;
         if (history.size) updated.statusHistory = history;
         return json(200, view(updated));
       } catch (err) {

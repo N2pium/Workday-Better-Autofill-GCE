@@ -1,5 +1,20 @@
 # Changelog
 
+## Next release (not yet versioned)
+
+### New
+
+- **Where each application stands.** In Applications, tap a job to open its stages (Applied, Screening,
+  Interview, Offer) with the date it reached each one. "Move to" advances it in one tap. A rejected or
+  withdrawn application shows the stage where it stopped. Stages reached before this release have no date.
+- **Redesigned web dashboard** in the same brown and gold design, with a headline from your own numbers,
+  "Where they stand" and per-week charts that follow light and dark.
+
+### Store listing
+
+- New screenshots and promo tile in the flat design (`design/store/v21-*`), built from real captures with
+  made-up data (`tools/store-preview/`, `design/build-store-shots.py`).
+
 ## 2.1.0 — 2026-11-27
 
 Everything planned for 2.0.1, plus a redesigned side panel.
