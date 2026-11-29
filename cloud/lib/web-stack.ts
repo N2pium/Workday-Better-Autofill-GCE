@@ -179,6 +179,11 @@ export class WebContentStack extends Stack {
       distribution: props.distribution,
       distributionPaths: ['/*'],
       memoryLimit: 256,
+      // Browsers check back on every load (a cheap 304 when nothing changed), so
+      // a deploy shows up at once; with no header they guessed and kept stale
+      // app.css/app.js for days. CloudFront still caches for a day, and each
+      // deploy invalidates it.
+      cacheControl: [s3deploy.CacheControl.fromString('public, max-age=0, s-maxage=86400, must-revalidate')],
       sources: [
         s3deploy.Source.asset(path.join(__dirname, '..', '..', 'dashboard')),
         // Public values only; every API call still needs the user's own token.
