@@ -1246,7 +1246,7 @@ function collectLabelTexts(input) {
     // never written to. Give them their container's label and a fuzzy key could
     // setNativeValue raw text straight into a School / Field of Study search
     // box. Needs a full-form capture in tools/captures/ to model against before
-    // it is changed — see F3 in SHARED_TASK_NOTES.md.
+    // it is changed — see F3 in notes/SHARED_TASK_NOTES.md.
     const container = input.closest('div[data-automation-id="formField"], div[data-automation-id="dateWidget"]');
     if (container) {
         const labelEl = container.querySelector('label');

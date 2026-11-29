@@ -5,7 +5,7 @@
  *   node tools/tests/run.js            compare against HEAD's content.js
  *   node tools/tests/run.js <git-ref>  compare against that ref instead
  *
- * Needs jsdom. There is no package.json here on purpose (see SHARED_TASK_NOTES),
+ * Needs jsdom. There is no package.json here on purpose (see notes/SHARED_TASK_NOTES.md),
  * so install it globally and point NODE_PATH at the global root:
  *
  *   npm i -g jsdom

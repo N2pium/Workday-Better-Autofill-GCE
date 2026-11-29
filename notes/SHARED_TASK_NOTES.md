@@ -6,7 +6,7 @@ Read this file FIRST, and update it LAST. Without it, the loop re-derives the sa
 
 Branch: `autofill-loop` (never commit to `master` — it is published-extension source)
 
-The loop prompt itself lives in **`LOOP_PROMPT.md`** (v2, two tracks: correctness
+The loop prompt itself lives in **`notes/LOOP_PROMPT.md`** (v2, two tracks: correctness
 and quality of life). Edit it there — v1 was lost when a terminal closed.
 
 ---
@@ -23,7 +23,7 @@ and quality of life). Edit it there — v1 was lost when a terminal closed.
   Capture a fresh one by running `tools/inspect-workday-form.js` in DevTools on the
   page and saving the JSON to `tools/captures/<page-name>.json`.
 - **No test runner, no CI, no `package.json`.** The only automated gate is
-  `node --check`. Manual testing lives in `TESTING_CHECKLIST.md`.
+  `node --check`. Manual testing lives in `notes/TESTING_CHECKLIST.md`.
 - The extension is **published** on the Chrome Web Store and handles PII
   (resume, address, phone, email). Regressions reach real users.
 - The user has said the autofill **already works well**. The bar for changing
@@ -456,7 +456,7 @@ container, both of which *are* distinct in the capture.
 ## Release state — v1.3, not yet shipped
 
 Manifest bumped to `1.3`. `package.ps1` uses an explicit include list, so the
-screenshots, `tools/captures/`, `LOOP_PROMPT.md` and this file are already
+screenshots, `tools/captures/`, `notes/LOOP_PROMPT.md` and this file are already
 excluded from the upload zip — nothing to change there.
 
 **The one remaining blocker is verification, and only the user can clear it.**
@@ -467,7 +467,7 @@ F1, F6. Unverified: F2, F3, F5, F7.
 later rewrote how every dropdown trigger is found, Degree's included. It needs
 re-confirming against the shipping code.
 
-Run Tests 11–15 in `TESTING_CHECKLIST.md` before uploading. **Test 14 matters
+Run Tests 11–15 in `notes/TESTING_CHECKLIST.md` before uploading. **Test 14 matters
 most** — it covers paths that already worked and were touched anyway (dates,
 disclosure radios, names, languages, resume). A regression there is worse than a
 fix that failed to land, because nobody is looking for it.
@@ -636,13 +636,13 @@ sessions; do not add speculative entries.
 | L5 | An empty profile field is skipped with no warning anywhere in the UI | the `!value` path had no log until `2a84daf` — **fixed in the panel, `1f72a78`** (B4). Still silent on the job page; that is B2/B3 |
 | L6 | The loop prompt lived only in a terminal transcript and was lost when it closed | start of the 2026-08-07 session |
 
-L6 is fixed — the prompt now lives in `LOOP_PROMPT.md`.
+L6 is fixed — the prompt now lives in `notes/LOOP_PROMPT.md`.
 
 ## Track B candidates — quality of life
 
 **Audience: college students applying for jobs. No software background, no
 interest in debugging, nobody reads docs.** Ranked by that, not by how
-interesting the change is. See the AUDIENCE TEST in `LOOP_PROMPT.md`.
+interesting the change is. See the AUDIENCE TEST in `notes/LOOP_PROMPT.md`.
 
 **B1 — Placeholder/value disambiguation. DONE in `b22ec81`.** There was no
 `::placeholder` rule at all, so hints rendered at browser default and, against
