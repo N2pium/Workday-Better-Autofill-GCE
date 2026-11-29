@@ -177,12 +177,15 @@
   const fmtPct = (r) => (r === null || r === undefined || !Number.isFinite(Number(r)) ? '—' : `${Math.round(Number(r) * 100)}%`);
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-  function weeklyChart(weekly) {
+  function weeklyChart(weekly, root = $('weeklyBody'), meta = $('weeklyMeta')) {
     const max = Math.max(1, ...weekly.map((w) => num(w.count)));
     const total = weekly.reduce((a, w) => a + num(w.count), 0);
-    const cols = weekly.map((w) => {
+    // The busiest week is the one bar in gold (the latest one on a tie).
+    let busiest = -1;
+    weekly.forEach((w, i) => { if (num(w.count) > 0 && num(w.count) >= max) busiest = i; });
+    const cols = weekly.map((w, i) => {
       const n = num(w.count);
-      const bar = el('div', { className: 'wbar' });
+      const bar = el('div', { className: i === busiest ? 'wbar hi' : 'wbar' });
       bar.style.height = `${(n / max) * 100}%`;
       return el('div', { className: 'wcol', title: `Week of ${fmtWeek(w.weekStart)}: ${plural(n, 'application', 'applications')}` },
         el('span', { className: 'wcount', textContent: n ? String(n) : '' }),
@@ -193,61 +196,97 @@
     visual.setAttribute('aria-hidden', 'true');
 
     const table = el('table', { className: 'sr-only' },
-      el('caption', { textContent: 'Applications per week, last 12 weeks' }),
+      el('caption', { textContent: `Applications per week, last ${weekly.length} weeks` }),
       el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Week of' }), el('th', { scope: 'col', textContent: 'Applications' }))),
       el('tbody', {}, ...weekly.map((w) => el('tr', {}, el('td', { textContent: fmtWeek(w.weekStart) }), el('td', { textContent: String(num(w.count)) })))));
 
-    return el('figure', { className: 'card insight-chart' },
-      el('figcaption', {},
-        el('span', { textContent: 'Applications per week' }),
-        el('span', { className: 'muted', textContent: `${plural(total, 'application', 'applications')} in the last ${weekly.length} weeks` })),
-      visual, table);
+    if (meta) {
+      meta.textContent = busiest >= 0
+        ? `Busiest week: ${fmtWeek(weekly[busiest].weekStart)}`
+        : `None in the last ${weekly.length} weeks`;
+    }
+    root.replaceChildren(visual, table,
+      el('p', { className: 'note', textContent: `${plural(total, 'application', 'applications')} in the last ${weekly.length} weeks.` }));
   }
 
-  function statusBreakdown(byStatus, total) {
-    const max = Math.max(1, ...STATUSES.map((s) => num(byStatus[s])));
-    return el('div', { className: 'card insight-status' },
-      el('h3', { textContent: 'By status' }),
-      el('ul', { className: 'sbars' }, ...STATUSES.map((s) => {
-        const n = num(byStatus[s]);
-        const fill = el('div', { className: `sfill s-${s}` });
-        fill.style.width = `${(n / max) * 100}%`;
-        const track = el('div', { className: 'strack' }, fill);
-        track.setAttribute('aria-hidden', 'true');
-        const pct = total ? ` (${Math.round((n / total) * 100)}%)` : '';
-        return el('li', {},
-          el('span', { className: 'slabel', textContent: label(s) }),
-          track,
-          el('span', { className: 'scount', textContent: String(n), title: `${label(s)}: ${n}${pct}` }));
-      })));
+  function statusBreakdown(byStatus, total, reached, root = $('standingBody'), meta = $('standingMeta')) {
+    // Only the statuses that hold something, in pipeline order.
+    const shown = STATUSES.filter((s) => num(byStatus[s]) > 0);
+    const max = Math.max(1, ...shown.map((s) => num(byStatus[s])));
+    if (meta) meta.textContent = `${total} total`;
+    const list = el('ul', { className: 'sbars' }, ...shown.map((s) => {
+      const n = num(byStatus[s]);
+      const fill = el('div', { className: `sfill s-${s}` });
+      fill.style.width = `${(n / max) * 100}%`;
+      const track = el('div', { className: 'strack' }, fill);
+      track.setAttribute('aria-hidden', 'true');
+      const pct = total ? ` (${Math.round((n / total) * 100)}%)` : '';
+      return el('li', { title: `${label(s)}: ${n}${pct}` },
+        el('span', { className: 'slabel', textContent: label(s) }),
+        track,
+        el('span', { className: 'scount', textContent: String(n) }));
+    }));
+    const kids = [list];
+    if (reached.interview > 0) {
+      const pct = Math.round((reached.offer / reached.interview) * 100);
+      kids.push(el('p', { className: 'note', textContent: `${pct}% of the applications that reached an interview ended in an offer.` }));
+    }
+    root.replaceChildren(...kids);
   }
 
-  // Pure: builds the Insights view for one GET /insights payload into `root`.
+  /** How far applications got, across all of them (from the funnel; status counts as a fallback). */
+  function reachedTotals(d) {
+    const groups = d.funnel && Array.isArray(d.funnel.industry) ? d.funnel.industry : null;
+    const byStatus = d.byStatus || {};
+    if (groups) {
+      const t = flowTotals(groups);
+      return { interview: t.technical, offer: t.offer };
+    }
+    return { interview: num(byStatus.interview) + num(byStatus.offer), offer: num(byStatus.offer) };
+  }
+
+  // Pure: builds the Insights view for one GET /insights payload: the hero
+  // headline and stat tiles, Where they stand, and Applications per week.
   function renderInsights(data, root = $('insightsBody'), meta = $('insightsMeta')) {
     const d = data || {};
     const byStatus = d.byStatus || {};
     const weekly = Array.isArray(d.weekly) ? d.weekly : [];
     const total = num(d.total);
+    const reached = reachedTotals(d);
+    const thisWeek = weekly.length ? num(weekly[weekly.length - 1].count) : 0;
+    const active = num(byStatus.interview);
+
+    const title = $('heroTitle');
+    if (title) {
+      title.textContent = total === 0 ? 'No applications yet'
+        : reached.interview > 0
+          ? `${plural(total, 'application', 'applications')}, and ${reached.interview} reached an interview`
+          : `${plural(total, 'application', 'applications')} so far`;
+    }
 
     const tiles = [
-      ['Total applications', String(total)],
-      ['Response rate', fmtPct(d.responseRate)],
-      ['Interviews', String(num(byStatus.interview))],
-      ['Offers', String(num(byStatus.offer))],
+      ['Applications', String(total), `${thisWeek} this week`, true],
+      ['Response rate', fmtPct(d.responseRate), 'Heard back, not counting withdrawn'],
+      ['Interviews', String(reached.interview), active ? `${active} in progress` : ''],
+      ['Offers', String(num(byStatus.offer)), ''],
     ];
-    const kids = [el('div', { className: 'stats' }, ...tiles.map(([k, v]) =>
-      el('div', { className: 'stat' }, el('b', { textContent: v }), el('span', { textContent: k }))))];
+    const kids = [el('div', { className: 'stats' }, ...tiles.map(([k, v, sub, feat]) =>
+      el('div', { className: feat ? 'stat feat' : 'stat' },
+        el('span', { textContent: k }), el('b', { textContent: v }), el('small', { textContent: sub })))) ];
 
     if (d.truncated) {
-      kids.push(el('p', { className: 'muted small note', textContent: 'Only your first 2,000 applications were counted, so these numbers may be lower than your real totals.' }));
-    }
-    if (total === 0) {
-      kids.push(el('p', { className: 'card muted center', textContent: 'No applications yet — they\'ll show up here once you track one.' }));
-    } else {
-      kids.push(el('div', { className: 'insight-grid' }, weeklyChart(weekly), statusBreakdown(byStatus, total)));
+      kids.push(el('p', { className: 'note', textContent: 'Only your first 2,000 applications were counted, so these numbers may be lower than your real totals.' }));
     }
     root.replaceChildren(...kids);
     root.setAttribute('aria-busy', 'false');
+
+    if (total === 0) {
+      $('standingBody').replaceChildren(el('p', { className: 'muted', textContent: 'No applications yet. They show up here once you track one.' }));
+      $('standingMeta').textContent = '';
+    } else {
+      statusBreakdown(byStatus, total, reached);
+    }
+    weeklyChart(weekly);
 
     if (meta) {
       const at = d.generatedAt ? new Date(d.generatedAt) : null;
@@ -270,12 +309,14 @@
     n.append(...kids.filter(Boolean));
     return n;
   };
-  // Categorical slots, dark steps, validated on the card surface #2d2a27
-  // (dataviz validate_palette: all checks pass). Fixed order, never cycled;
-  // "Other"/"Unspecified" are neutral, not a hue.
-  const SERIES = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#0ca30c', '#9085e9'];
-  const NEUTRAL = '#7d746d';
-  const STAGE_FILL = '#a29790';
+  // Colours are CSS classes (k-*) so they follow the theme; app.css holds the
+  // values. Several groups take categorical slots k-s1..k-s7 in fixed order,
+  // never cycled; "Other"/"Unspecified" are neutral (k-sn), not a hue. A flow
+  // with one group is coloured by where applications went instead: k-on (moved
+  // on), k-wait (still in progress), k-out (rejected, no response, withdrawn).
+  const SERIES = ['k-s1', 'k-s2', 'k-s3', 'k-s4', 'k-s5', 'k-s6', 'k-s7'];
+  const NEUTRAL = 'k-sn';
+  const STAGE_FILL = '';
   const FLOW_DIMS = [['industry', 'Industry'], ['company', 'Company'], ['role', 'Role']];
   const STAGES = ['applied', 'screening', 'interview', 'offer'];
   const STAGE_NAME = { applied: 'Applied', screening: 'OA / Screen', interview: 'Technical round', offer: 'Offer' };
@@ -348,9 +389,18 @@
     return t;
   }
 
-  function sankeySvg(flow, total) {
-    const W = 1000, NODE = 12, GAP = 14, TOP = 8;
-    const LEFT = 170, RIGHT = 150;
+  /** Ribbon colour class: the group's slot, or (one group) where the ribbon leads. */
+  function ribbonClass(l, byOutcome) {
+    if (!byOutcome) return l.group.color;
+    const name = l.target.name;
+    if (Object.values(STAGE_NAME).includes(name)) return 'k-on';
+    return name === 'In progress' ? 'k-wait' : 'k-out';
+  }
+
+  function sankeySvg(flow, total, byOutcome = false) {
+    // Sized for the flow card (about 600-700px wide), so labels stay near 13px.
+    const W = 760, NODE = 10, GAP = 14, TOP = 8;
+    const LEFT = 132, RIGHT = 120;
     const maxNodes = Math.max(...flow.cols.map((c) => c.length));
     const H = Math.max(260, maxNodes * 34 + TOP * 2);
     const k = (H - TOP * 2 - GAP * (maxNodes - 1)) / Math.max(1, total);
@@ -373,17 +423,17 @@
     for (const l of sorted) {
       const x0 = l.source.x + NODE, x1 = l.target.x, xm = (x0 + x1) / 2;
       const d = `M${x0},${l.y0}C${xm},${l.y0} ${xm},${l.y1} ${x1},${l.y1}L${x1},${l.y1 + l.h}C${xm},${l.y1 + l.h} ${xm},${l.y0 + l.h} ${x0},${l.y0 + l.h}Z`;
-      ribbons.append(svg('path', { d, fill: l.group.color, class: 'ribbon' },
+      ribbons.append(svg('path', { d, class: `ribbon ${ribbonClass(l, byOutcome)}` },
         svg('title', {}, document.createTextNode(`${l.group.name}: ${l.source.name} → ${l.target.name}, ${plural(l.value, 'application', 'applications')}`))));
     }
     out.append(ribbons);
     for (const col of flow.cols) for (const n of col) {
       const g = svg('g', { class: 'snode' });
-      g.append(svg('rect', { x: n.x, y: n.y, width: NODE, height: n.h, rx: 2, fill: n.color },
+      g.append(svg('rect', { x: n.x, y: n.y, width: NODE, height: n.h, rx: 2 },
         svg('title', {}, document.createTextNode(`${n.name}: ${n.value}`))));
       const left = n.col === 0;
       const t = svg('text', { x: left ? n.x - 8 : n.x + NODE + 8, y: n.y + n.h / 2, 'text-anchor': left ? 'end' : 'start', 'dominant-baseline': 'middle', class: 'slabel-svg' });
-      t.append(svg('tspan', {}, document.createTextNode(n.name.length > 22 ? `${n.name.slice(0, 21)}…` : n.name)),
+      t.append(svg('tspan', {}, document.createTextNode(n.name.length > 16 ? `${n.name.slice(0, 15)}…` : n.name)),
         svg('tspan', { class: 'svalue', dx: 6 }, document.createTextNode(String(n.value))));
       g.append(t);
       out.append(g);
@@ -425,13 +475,15 @@
       ['Total applied', t.applied], ['No response', t.noResponse], ['OA / Screen', t.screen],
       ['Rejected', t.rejected], ['Technical round', t.technical], ['Offer', t.offer],
     ].map(([k, v]) => el('span', {}, el('b', { textContent: String(v) }), document.createTextNode(` ${k}`))));
-    const legend = groups.length > 1 ? el('ul', { className: 'flow-legend' }, ...groups.map((g) => {
-      const chip = el('span', { className: 'chip' }); chip.style.background = g.color;
-      return el('li', {}, chip, document.createTextNode(`${g.name} ${g.total}`));
-    })) : null;
+    const byOutcome = groups.length === 1;
+    const keys = byOutcome
+      ? [['k-on', 'Moved on'], ['k-wait', 'Still in progress'], ['k-out', 'Rejected, no response or withdrawn']]
+      : groups.map((g) => [g.color, `${g.name} ${g.total}`]);
+    const legend = el('ul', { className: 'flow-legend' }, ...keys.map(([cls, text]) =>
+      el('li', {}, el('span', { className: `swatch ${cls}` }), document.createTextNode(text))));
     const hint = flowDim === 'industry' && groups.length === 1 && /unspecified/i.test(groups[0].name)
       ? el('p', { className: 'muted small', textContent: 'Set an industry on your applications below to split this by industry.' }) : null;
-    const wrap = el('div', { className: 'sankey-wrap' }, sankeySvg(buildFlow(groups), t.applied));
+    const wrap = el('div', { className: 'sankey-wrap' }, sankeySvg(buildFlow(groups), t.applied, byOutcome));
     root.replaceChildren(summary, ...[legend, hint].filter(Boolean), wrap, flowTable(groups));
   }
 
@@ -457,6 +509,7 @@
       // Keep the last good numbers on a failed refresh; only replace the loading text.
       if (!insightsLoaded) root.replaceChildren(el('p', { className: 'muted', textContent: `Insights could not be loaded: ${e.message}` }));
       if (!insightsLoaded) $('flowBody').replaceChildren(el('p', { className: 'muted', textContent: `The flow could not be loaded: ${e.message}` }));
+      if (!insightsLoaded) for (const id of ['standingBody', 'weeklyBody']) $(id).replaceChildren(el('p', { className: 'muted', textContent: 'Could not be loaded.' }));
     }
   }
 
@@ -487,9 +540,16 @@
   }
 
   function row(it) {
-    const status = el('select', { 'aria-label': `Status for ${it.company}` },
+    // The status pill is the <select> itself; data-status picks its look.
+    const status = el('select', { className: 'pill', 'aria-label': `Status for ${it.company}` },
       ...STATUSES.map((s) => el('option', { value: s, textContent: label(s), selected: s === it.status })));
-    status.addEventListener('change', () => patch(it, { status: status.value }, status));
+    status.dataset.status = it.status;
+    status.addEventListener('change', async () => {
+      status.dataset.status = status.value;
+      await patch(it, { status: status.value }, status);
+      status.value = it.status; // a failed save goes back to what the server has
+      status.dataset.status = it.status;
+    });
 
     const industry = el('input', { value: it.industry || '', maxLength: 60, placeholder: 'Add', className: 'industry' });
     industry.setAttribute('list', 'industryList');
@@ -499,9 +559,21 @@
     const notes = el('textarea', { value: it.notes || '', maxLength: 2000, placeholder: 'Add a note', 'aria-label': `Notes for ${it.company}` });
     notes.addEventListener('change', () => patch(it, { notes: notes.value }, notes));
 
-    const del = el('button', { className: 'danger', textContent: 'Delete', title: 'Delete this application' });
+    // Confirm in place, as in the side panel: the first click asks, a second
+    // click within 4 s deletes, anything else leaves it.
+    const del = el('button', { type: 'button', className: 'danger', textContent: 'Delete', title: 'Delete this application' });
+    let armed = null;
+    const disarm = () => { clearTimeout(armed); armed = null; del.textContent = 'Delete'; del.classList.remove('is-confirming'); del.removeAttribute('aria-label'); };
+    del.addEventListener('blur', () => { if (armed) disarm(); });
     del.addEventListener('click', async () => {
-      if (!confirm(`Delete ${it.company} - ${it.role}?`)) return;
+      if (!armed) {
+        del.textContent = 'Confirm delete';
+        del.classList.add('is-confirming');
+        del.setAttribute('aria-label', `Confirm delete ${it.company} - ${it.role}`);
+        armed = setTimeout(disarm, 4000);
+        return;
+      }
+      disarm();
       try {
         await api('DELETE', `/applications/${encodeURIComponent(it.id)}`);
         items = items.filter((x) => x !== it);
@@ -515,7 +587,7 @@
       : document.createTextNode(it.role);
 
     return el('tr', {},
-      el('td', { textContent: it.company }),
+      el('td', { className: 'co', textContent: it.company }),
       el('td', {}, role),
       el('td', {}, industry),
       el('td', { className: 'date', textContent: fmtDate(it.appliedAt) }),

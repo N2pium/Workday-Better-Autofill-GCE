@@ -11,45 +11,72 @@
 <body>
   <header class="bar">
     <span class="brand">Better Autofill</span>
-    <span id="who" class="muted"></span>
+    <span id="who" class="who"></span>
     <button id="themeBtn" class="ghost" type="button" title="Light, dark, or follow your computer">Theme: auto</button>
-    <button id="signout" class="ghost" hidden>Sign out</button>
+    <button id="signout" class="ghost" type="button" hidden>Sign out</button>
   </header>
 
-  <main>
-    <section id="signedout" hidden class="card center">
-      <h1>Your applications, in one place</h1>
-      <p class="muted">Sign in with the same account you use in the extension.</p>
-      <button id="signin" class="primary">Sign in</button>
+  <main class="wrap">
+    <section id="signedout" hidden class="hero center">
+      <div class="title">
+        <h1>Your applications, in one place</h1>
+        <p>Sign in with the same account you use in the extension.</p>
+      </div>
+      <button id="signin" class="primary" type="button">Sign in</button>
     </section>
 
     <section id="app" hidden>
-      <section id="flow" class="card" aria-labelledby="flowTitle">
-        <div class="flow-head">
-          <h3 id="flowTitle">Application flow</h3>
-          <div id="flowDims" class="seg" role="group" aria-label="Group the flow by">
-            <button type="button" data-dim="industry" aria-pressed="true">Industry</button>
-            <button type="button" data-dim="company" aria-pressed="false">Company</button>
-            <button type="button" data-dim="role" aria-pressed="false">Role</button>
-          </div>
-        </div>
-        <div id="flowBody" aria-live="polite"><p class="muted">Loading...</p></div>
-      </section>
-
-      <section id="insights" aria-labelledby="insightsTitle">
-        <div class="insights-head">
-          <h2 id="insightsTitle">Insights</h2>
-          <span id="insightsMeta" class="muted small"></span>
+      <section id="insights" class="hero" aria-labelledby="heroTitle">
+        <div class="title">
+          <h1 id="heroTitle">Your applications</h1>
+          <p id="insightsMeta"></p>
         </div>
         <div id="insightsBody" aria-live="polite" aria-busy="true">
           <p class="muted">Loading insights...</p>
         </div>
       </section>
 
+      <div class="g2">
+        <section id="flow" class="card" aria-labelledby="flowTitle">
+          <div class="hd">
+            <h3 id="flowTitle">Application flow</h3>
+            <div id="flowDims" class="seg" role="group" aria-label="Group the flow by">
+              <button type="button" data-dim="industry" aria-pressed="true">Industry</button>
+              <button type="button" data-dim="company" aria-pressed="false">Company</button>
+              <button type="button" data-dim="role" aria-pressed="false">Role</button>
+            </div>
+          </div>
+          <div id="flowBody" aria-live="polite"><p class="muted">Loading...</p></div>
+        </section>
+
+        <section id="standing" class="card" aria-labelledby="standingTitle">
+          <div class="hd">
+            <h3 id="standingTitle">Where they stand</h3>
+            <span id="standingMeta" class="sub"></span>
+          </div>
+          <div id="standingBody"><p class="muted">Loading...</p></div>
+        </section>
+      </div>
+
+      <div class="g2">
+        <section id="weekly" class="card" aria-labelledby="weeklyTitle">
+          <div class="hd">
+            <h3 id="weeklyTitle">Applications per week</h3>
+            <span id="weeklyMeta" class="sub"></span>
+          </div>
+          <div id="weeklyBody"><p class="muted">Loading...</p></div>
+        </section>
+
+        <section class="card" id="profile" aria-labelledby="profileTitle">
+          <div class="hd"><h3 id="profileTitle">Synced profile</h3></div>
+          <div id="profileBody" class="muted">Loading...</div>
+        </section>
+      </div>
+
       <div class="toolbar">
         <h2>Applications</h2>
-        <input id="search" type="search" placeholder="Search company or role" aria-label="Search">
-        <select id="filter" aria-label="Filter by status"><option value="">All statuses</option></select>
+        <input id="search" class="in" type="search" placeholder="Search company or role" aria-label="Search">
+        <select id="filter" class="in" aria-label="Filter by status"><option value="">All statuses</option></select>
       </div>
 
       <datalist id="industryList">
@@ -69,17 +96,12 @@
 
       <div class="card table-wrap">
         <table>
-          <thead><tr><th>Company</th><th>Role</th><th>Industry</th><th>Applied</th><th>Status</th><th>Notes</th><th></th></tr></thead>
+          <thead><tr><th>Company</th><th>Role</th><th>Industry</th><th>Applied</th><th>Status</th><th>Notes</th><th><span class="sr-only">Actions</span></th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
         <p id="empty" class="muted center" hidden>No applications yet. Autofill a job form while signed in and it shows up here.</p>
       </div>
-      <button id="more" class="ghost" hidden>Load more</button>
-
-      <section class="card" id="profile">
-        <h2>Synced profile</h2>
-        <div id="profileBody" class="muted">Loading...</div>
-      </section>
+      <button id="more" class="secondary" type="button" hidden>Load more</button>
     </section>
 
     <p id="error" class="error" role="alert" hidden></p>
