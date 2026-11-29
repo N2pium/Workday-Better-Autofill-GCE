@@ -107,4 +107,38 @@ describe('status history', () => {
   it('industry is length-limited', async () => {
     expect((await handler(event('PATCH /applications/{id}', { industry: 'x'.repeat(61) }))).statusCode).toBe(400);
   });
+
+  it('creating a record dates Applied, and the response carries statusDates', async () => {
+    const res = await handler(event('POST /applications', { company: 'Acme', role: 'Dev', url: 'https://x.example/j', appliedAt: '2026-11-20T10:00:00.000Z' }));
+    const item = ddb.commandCalls(PutCommand)[0].args[0].input.Item!;
+    expect(item.statusAt_applied).toBe('2026-11-20T10:00:00.000Z');
+    const body = JSON.parse(res.body!);
+    expect(body.statusDates).toEqual({ applied: '2026-11-20T10:00:00.000Z' });
+    expect(body).not.toHaveProperty('statusAt_applied');
+  });
+
+  it('a status change records when it was first set, in the same single update', async () => {
+    ddb.on(UpdateCommand).resolves({ Attributes: { id: ID, status: 'applied', appliedAt: '2026-11-20T10:00:00.000Z', statusHistory: new Set(['applied']) } });
+    const res = await handler(event('PATCH /applications/{id}', { status: 'interview' }));
+    const calls = ddb.commandCalls(UpdateCommand);
+    expect(calls).toHaveLength(1);
+    const input = calls[0].args[0].input;
+    expect(input.UpdateExpression).toContain('#sat = if_not_exists(#sat, :sat)');
+    expect(input.ExpressionAttributeNames?.['#sat']).toBe('statusAt_interview');
+    const dates = JSON.parse(res.body!).statusDates;
+    expect(dates.applied).toBe('2026-11-20T10:00:00.000Z'); // older record: Applied from appliedAt
+    expect(typeof dates.interview).toBe('string');
+  });
+
+  it('returning to a status keeps its first date', async () => {
+    ddb.on(UpdateCommand).resolves({ Attributes: { id: ID, status: 'interview', statusAt_screening: '2026-11-21T00:00:00.000Z' } });
+    const res = await handler(event('PATCH /applications/{id}', { status: 'screening' }));
+    expect(JSON.parse(res.body!).statusDates.screening).toBe('2026-11-21T00:00:00.000Z');
+  });
+
+  it('edits that are not a status change set no date', async () => {
+    ddb.on(UpdateCommand).resolves({ Attributes: { id: ID, status: 'applied' } });
+    await handler(event('PATCH /applications/{id}', { notes: 'hi' }));
+    expect(ddb.commandCalls(UpdateCommand)[0].args[0].input.UpdateExpression).not.toContain('#sat');
+  });
 });

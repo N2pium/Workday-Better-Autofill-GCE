@@ -1125,6 +1125,82 @@ document.addEventListener('DOMContentLoaded', () => {
         return node;
     }
 
+    // Stage diagram (redesign step 7). The pipeline runs Applied → Screening →
+    // Interview → Offer; rejected, ghosted and withdrawn close the row at the
+    // furthest stage it reached. Dates come from the cloud's statusDates (first
+    // time each status was set); stages passed before dates were kept stay undated.
+    const STAGES = ['applied', 'screening', 'interview', 'offer'];
+    const STAGE_NAME = { applied: 'Applied', screening: 'Screening', interview: 'Interview', offer: 'Offer' };
+    const CLOSED = ['rejected', 'ghosted', 'withdrawn'];
+    const DAY_MS = 86400000;
+
+    function stageState(a) {
+        const closed = CLOSED.includes(a.status);
+        const seen = [a.status, ...(Array.isArray(a.statusHistory) ? a.statusHistory : [])];
+        const reached = Math.max(0, ...seen.map((s) => STAGES.indexOf(s)));
+        const current = closed ? reached : Math.max(0, STAGES.indexOf(a.status));
+        return { closed, current };
+    }
+
+    function stageNote(a, { closed, current }) {
+        const dates = a.statusDates || {};
+        if (closed) {
+            const when = dates[a.status] ? ` on ${shortDate(dates[a.status])}` : '';
+            return `Closed: ${(STATUS_LABEL[a.status] || label(a.status)).toLowerCase()}${when}.`;
+        }
+        const stage = STAGES[current];
+        const since = dates[stage] || (stage === 'applied' ? a.appliedAt : '');
+        if (stage === 'offer') return since ? `Offer since ${shortDate(since)}.` : 'Offer received.';
+        if (stage === 'applied' && since) {
+            const days = Math.max(0, Math.floor((Date.now() - new Date(since).getTime()) / DAY_MS));
+            return days === 0 ? 'Applied today. No reply yet.' : `No reply yet, ${plural(days, 'day')}.`;
+        }
+        return since ? `${STAGE_NAME[stage]} since ${shortDate(since)}.` : `In ${STAGE_NAME[stage].toLowerCase()}.`;
+    }
+
+    /** The four stages as a track with nodes; `hopFrom` animates a token from the previous stage. */
+    function stageDiagram(a, state, hopFrom = -1) {
+        const { closed, current } = state;
+        const dates = a.statusDates || {};
+        const dg = el('div', 'stage-diagram');
+        dg.setAttribute('role', 'img');
+        const parts = STAGES.map((s, j) => {
+            if (j > current) return `${STAGE_NAME[s]}: not yet`;
+            const d = dates[s] || (s === 'applied' ? a.appliedAt : '');
+            return `${STAGE_NAME[s]}${d ? ` ${shortDate(d)}` : ''}`;
+        });
+        dg.setAttribute('aria-label', `${a.company}: ${parts.join(', ')}${closed ? `. ${STATUS_LABEL[a.status] || label(a.status)}` : ''}`);
+
+        const track = el('div', 'stage-track');
+        const progress = el('div', 'stage-progress');
+        track.append(progress);
+        if (hopFrom >= 0 && hopFrom < current) {
+            const token = el('span', 'stage-token');
+            token.style.setProperty('--from', `${(hopFrom / 3) * 100}%`);
+            token.style.setProperty('--to', `${(current / 3) * 100}%`);
+            token.append(el('i'));
+            track.append(token);
+        }
+        dg.append(track);
+        // The line draws once the row is open (motion.css); width is the target.
+        progress.style.setProperty('--w', `${(current / 3) * 100}%`);
+
+        STAGES.forEach((s, j) => {
+            let cls = 'stage';
+            if (j < current) cls += ' is-done';
+            else if (j === current) cls += closed ? ' is-closed' : ' is-current';
+            if (j === current && hopFrom >= 0 && hopFrom < current) cls += ' is-landing';
+            const node = el('div', cls);
+            const dot = el('span', 'stage-node');
+            dot.setAttribute('aria-hidden', 'true');
+            if (j < current) dot.textContent = '✓';
+            const d = j <= current ? (dates[s] || (s === 'applied' ? a.appliedAt : '')) : '';
+            node.append(dot, el('b', '', STAGE_NAME[s]), el('span', 'stage-date', d ? shortDate(d) : ''));
+            dg.append(node);
+        });
+        return dg;
+    }
+
     function appItem(a, { compact = false } = {}) {
         const li = el('li', 'app-item');
         li.dataset.status = a.status;
@@ -1132,33 +1208,93 @@ document.addEventListener('DOMContentLoaded', () => {
         const main = el('div');
         main.append(el('div', 'app-company', a.company), el('div', 'app-role', a.role));
         const side = el('div', 'app-side');
-        const pill = statusPill(a.status);
-        side.append(pill);
+        side.append(statusPill(a.status));
         if (!compact) side.append(el('span', 'app-date', shortDate(a.appliedAt)));
-        li.append(main, side);
-        if (compact) return li;
+        if (compact) { li.append(main, side); return li; }
+
+        // The whole row is the button that opens the stage diagram in place.
+        li.classList.add('is-expandable');
+        const toggle = Object.assign(el('button', 'app-toggle'), { type: 'button' });
+        toggle.setAttribute('aria-expanded', 'false');
+        const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        chevron.setAttribute('viewBox', '0 0 24 24');
+        chevron.setAttribute('class', 'app-chevron');
+        chevron.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', 'M9 5l7 7-7 7');
+        chevron.append(path);
+        toggle.append(main, side, chevron);
+
+        const detail = el('div', 'app-detail');
+        detail.id = `app-detail-${a.id}`;
+        detail.inert = true;
+        toggle.setAttribute('aria-controls', detail.id);
+        const inner = el('div', 'app-detail-inner');
+        detail.append(inner);
+
+        const next = el('div', 'stage-next');
+        const note = el('span', 'stage-note');
+        const move = Object.assign(el('button', 'btn btn-dark btn-small'), { type: 'button' });
+        next.append(note, move);
 
         const actions = el('div', 'app-actions');
         const status = document.createElement('select');
         status.setAttribute('aria-label', `Status for ${a.company}`);
         for (const s of Tracker.STATUSES) status.append(Object.assign(el('option', '', label(s)), { value: s }));
         status.value = a.status;
-        status.addEventListener('change', async () => {
+
+        let diagram = null;
+        function paint(hopFrom = -1) {
+            const state = stageState(a);
+            const fresh = stageDiagram(a, state, hopFrom);
+            if (diagram) diagram.replaceWith(fresh); else inner.prepend(fresh);
+            diagram = fresh;
+            note.textContent = stageNote(a, state);
+            const canMove = !state.closed && state.current < STAGES.length - 1;
+            move.hidden = !canMove;
+            if (canMove) move.textContent = `Move to ${STAGE_NAME[STAGES[state.current + 1]]}`;
+        }
+        paint();
+
+        async function setStatus(value, { hop = false } = {}) {
             const before = a.status;
+            const from = stageState(a).current;
             try {
-                await Tracker.update(Cloud, a.id, { status: status.value });
-                a.status = status.value;
+                const saved = await Tracker.update(Cloud, a.id, { status: value });
+                if (saved && typeof saved === 'object') {
+                    if (saved.statusDates) a.statusDates = saved.statusDates;
+                    if (Array.isArray(saved.statusHistory)) a.statusHistory = saved.statusHistory;
+                }
+                a.status = value;
+                if (!Array.isArray(a.statusHistory)) a.statusHistory = [];
+                if (!a.statusHistory.includes(value)) a.statusHistory.push(value);
                 li.dataset.status = a.status;
+                status.value = a.status;
                 const fresh = statusPill(a.status);
                 fresh.classList.add('pop');
                 side.firstChild.replaceWith(fresh);
+                paint(hop ? from : -1);
                 applyAppsFilter();
                 flash(`${a.company}: ${STATUS_LABEL[a.status] || label(a.status)}`, 'var(--success)');
             } catch (e) {
                 status.value = before;
                 flash(`Couldn't update the status: ${e.message}`, 'var(--danger)', 6000);
             }
+        }
+        status.addEventListener('change', () => setStatus(status.value));
+        move.addEventListener('click', () => {
+            const { current } = stageState(a);
+            if (current < STAGES.length - 1) setStatus(STAGES[current + 1], { hop: true });
         });
+
+        toggle.addEventListener('click', () => {
+            const open = toggle.getAttribute('aria-expanded') !== 'true';
+            toggle.setAttribute('aria-expanded', String(open));
+            li.classList.toggle('is-open', open);
+            detail.inert = !open;
+            if (open) paint(); // replays the rise and the line drawing
+        });
+
         const open = el('a', '', 'Open posting');
         if (/^https:\/\//.test(a.url)) Object.assign(open, { href: a.url, target: '_blank', rel: 'noopener noreferrer' });
         const remove = Object.assign(el('button', 'is-danger', 'Remove'), { type: 'button' });
@@ -1176,7 +1312,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
         actions.append(status, open, remove);
-        li.append(actions);
+        inner.append(next, actions);
+        li.append(toggle, detail);
         return li;
     }
 

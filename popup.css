@@ -36,6 +36,8 @@
   --knob-on: #3b2616;
   --knob-off: #fffaee;
   --open-tint: #fff4d6;
+  --stage-done: #3b2616;      /* completed stages and the progress line */
+  --stage-done-ink: #ffc93c;
 
   /* Gold is a fill. --primary-ink is the accent for text, borders and icons:
      gold on a light ground is too faint to read, so light mode uses a deep brown-gold. */
@@ -76,7 +78,7 @@
   --bg: #1b110a; --card-bg: #28190d; --surface-raised: #33200f;
   --text: #f7efd6; --text-muted: #c9b48a; --border: #3b2616; --border-strong: #5a3a22;
   --bar: #120b06; --bar-text: #f7efd6; --bar-muted: #c9b48a; --bar-tab: #a8926a;
-  --pale: #3b2616; --pale-press: rgba(0, 0, 0, 0.35); --tan: #4a311d; --knob-on: #1b110a; --knob-off: #c9b48a; --open-tint: #33200f;
+  --pale: #3b2616; --pale-press: rgba(0, 0, 0, 0.35); --tan: #4a311d; --knob-on: #1b110a; --knob-off: #c9b48a; --open-tint: #33200f; --stage-done: #c9b48a; --stage-done-ink: #1b110a;
   --primary-hover: #ffd45c; --primary-edge: #c9971a; --primary-ink: #ffc93c; --accent: #ffc93c; --focus: #ffc93c;
   --success: #ffd45c; --danger: #ec9a80; --danger-bg: #3a1c14;
   --pill-edge: #6b4423; --pill-closed-bg: #33200f; --pill-closed-text: #c9b48a;
@@ -87,7 +89,7 @@
     --bg: #1b110a; --card-bg: #28190d; --surface-raised: #33200f;
     --text: #f7efd6; --text-muted: #c9b48a; --border: #3b2616; --border-strong: #5a3a22;
     --bar: #120b06; --bar-text: #f7efd6; --bar-muted: #c9b48a; --bar-tab: #a8926a;
-    --pale: #3b2616; --pale-press: rgba(0, 0, 0, 0.35); --tan: #4a311d; --knob-on: #1b110a; --knob-off: #c9b48a; --open-tint: #33200f;
+    --pale: #3b2616; --pale-press: rgba(0, 0, 0, 0.35); --tan: #4a311d; --knob-on: #1b110a; --knob-off: #c9b48a; --open-tint: #33200f; --stage-done: #c9b48a; --stage-done-ink: #1b110a;
     --primary-hover: #ffd45c; --primary-edge: #c9971a; --primary-ink: #ffc93c; --accent: #ffc93c; --focus: #ffc93c;
     --success: #ffd45c; --danger: #ec9a80; --danger-bg: #3a1c14;
     --pill-edge: #6b4423; --pill-closed-bg: #33200f; --pill-closed-text: #c9b48a;
@@ -519,6 +521,56 @@ button.row { cursor: pointer; }
 }
 @media (hover: hover) { .app-actions a:hover, .app-actions button:hover { color: var(--text); } }
 .app-actions button.is-danger { color: var(--danger); }
+
+/* Expandable rows (redesign step 7): the row is a button that opens the stage
+   diagram in place. Compact rows on Home stay plain. */
+.app-list li.app-item.is-expandable { display: block; padding: 0; transition: background-color 0.25s ease; }
+.app-list li.app-item.is-expandable.is-open { background: var(--open-tint); }
+.app-toggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px var(--pad);
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.app-toggle:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.app-chevron { width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.app-item.is-open .app-chevron { transform: rotate(90deg); }
+.app-detail { display: grid; grid-template-rows: 0fr; }
+.app-item.is-open .app-detail { grid-template-rows: 1fr; }
+.app-detail-inner { overflow: hidden; padding: 0 var(--pad); }
+.app-item.is-open .app-detail-inner { padding-bottom: 14px; }
+.app-detail .app-actions { margin-top: 10px; }
+
+.stage-diagram { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px 0 4px; }
+.stage-track { position: absolute; left: 12.5%; right: 12.5%; top: 17px; height: 4px; border-radius: 2px; background: var(--tan); }
+.stage-progress { width: var(--w, 0%); height: 100%; border-radius: 2px; background: var(--stage-done); }
+.stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.stage-node {
+  display: flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--card-bg); box-shadow: inset 0 0 0 3px var(--tan);
+  font-size: 13px; font-weight: 700; color: var(--gold);
+}
+.stage.is-done .stage-node { background: var(--stage-done); color: var(--stage-done-ink); box-shadow: none; }
+.stage.is-current .stage-node { background: var(--gold); box-shadow: none; }
+.stage.is-closed .stage-node { background: var(--pill-closed-bg); box-shadow: inset 0 0 0 2px var(--pill-edge); }
+.stage b { font-size: 12.5px; font-weight: 600; }
+.stage-date { font-size: 11.5px; color: var(--text-muted); min-height: 1.3em; font-variant-numeric: tabular-nums; }
+.stage-next { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+.stage-note { flex: 1 1 160px; font-size: 13px; color: var(--text-muted); }
+.stage-next .btn { min-height: 36px; font-size: 13px; }
+.stage-token { position: absolute; top: 2px; left: var(--to); width: 0; height: 0; z-index: 1; }
+.stage-token i { display: block; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px var(--card-bg); opacity: 0; }
 
 .apps-tools { display: flex; flex-direction: column; gap: 10px; }
 .apps-tools[hidden] { display: none; }
