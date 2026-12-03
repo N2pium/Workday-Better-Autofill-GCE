@@ -2,6 +2,8 @@
 
 A Chrome extension that automates filling job application forms on Workday and Greenhouse job boards. Save time, reduce repetitive typing, and apply to more positions faster.
 
+![The side panel after filling a Workday application](design/store/v21-01-autofill.png)
+
 ## Features
 
 ✨ **Workday Support**
@@ -40,7 +42,7 @@ A Chrome extension that automates filling job application forms on Workday and G
 ## Installation
 
 ### From Chrome Web Store
-1. Visit the extension page on the Chrome Web Store
+1. Search the [Chrome Web Store](https://chromewebstore.google.com/) for **Workday: Better Autofill**
 2. Click "Add to Chrome"
 3. Confirm permissions when prompted
 
@@ -123,10 +125,8 @@ You can revoke Greenhouse access at any time via the toggle or Chrome's extensio
 - Only sends data to job application forms when you click autofill
 
 See the full [Privacy Policy](https://n2pium.github.io/Workday-Better-Autofill-GCE/).
-
-See the full [Privacy Policy](PRIVACY_POLICY.md) for details. The published
-copy linked from the Chrome Web Store listing is served by GitHub Pages from
-`docs/`.
+Its source is [PRIVACY_POLICY.md](PRIVACY_POLICY.md); the published copy is
+served by GitHub Pages from `docs/`.
 
 ## Data Deletion
 
@@ -165,7 +165,7 @@ Data is also deleted if you uninstall the extension.
 
 - **Issue found?** Check the [GitHub Issues](https://github.com/N2pium/Workday-Better-Autofill-GCE/issues)
 - **Have a suggestion?** Open a new issue with details
-- **Questions?** Review the [Features Guide](FEATURES_GUIDE.md) for detailed information
+- **Questions?** Open an issue; [CHANGELOG.md](CHANGELOG.md) lists what changed in each version
 
 ## Technical Details
 
@@ -184,6 +184,21 @@ Cloud (optional account):
 - **cloud/** — AWS CDK app (TypeScript): Cognito, API Gateway, Lambda, DynamoDB, S3, Bedrock. See [cloud/README.md](cloud/README.md)
 - **dashboard/** — Web dashboard: application flow (Sankey), Insights, application table
 
+### Repo layout
+
+| Path | What's there |
+|---|---|
+| `manifest.json`, `*.js`, `popup.*`, `motion.css` | The extension itself. Chrome loads these files from the repo root |
+| `icons/` | Extension icons |
+| `adapters/` | The Workday field-mapping pack and the code that checks its signature |
+| `cloud/` | Optional backend: AWS CDK app and Lambda functions ([cloud/README.md](cloud/README.md)) |
+| `dashboard/` | Web dashboard for the cloud account |
+| `docs/` | The published privacy policy page (GitHub Pages) |
+| `design/` | Source artwork, store screenshots and the scripts that build them |
+| `tools/` | Tests (`tools/tests/`), page-inspection scripts and store preview servers |
+| `plan/` | Design notes for the cloud backend (an Obsidian vault) |
+| `notes/` | Developer notes: testing checklist, improvement-loop notes, and older write-ups in `notes/archive/` |
+
 ### For Developers
 The extension is built with:
 - Vanilla JavaScript (no frameworks)
@@ -191,7 +206,8 @@ The extension is built with:
 - Chrome Storage API for data persistence
 - MutationObserver for dynamic form detection
 
-See [IMPLEMENTATION_SUMMARY.md](IMPLEMENTATION_SUMMARY.md) for technical deep-dive.
+The design notes for the cloud backend (architecture, features, data flows and
+key decisions) are in [plan/](plan/00%20Home.md).
 
 Run the extension tests (jsdom; dev only, nothing ships):
 
@@ -229,25 +245,7 @@ Released under the [MIT License](LICENSE).
 
 ## Changelog
 
-### v2.0
-- Optional cloud account (email or Google): profile sync, application tracker, resume versions
-- AI features on request (Claude on Amazon Bedrock): resume to profile, Draft answers, match score, answer library
-- Web dashboard: application flow by industry / company / role, Insights, application table
-- Honest fill report: every field reported as filled, failed or skipped, with the reason
-- Workday: nested "How did you hear about us" menus, questions answered from the profile (graduation date, major, GPA, languages), Hispanic or Latino on combined race questions, veteran status
-- Never clicks a dropdown menu left open by the previous question
-
-### v1.4
-- Batch of Workday autofill fixes
-
-### v1.3
-- Chrome Web Store release with refreshed listing, screenshots and privacy policy
-
-### v1.2
-- Added Greenhouse support (optional, privacy-first)
-- Enhanced Job Preferences UI
-- Master toggle for auto-declining disclosures
-- Improved form detection and multi-page support
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 

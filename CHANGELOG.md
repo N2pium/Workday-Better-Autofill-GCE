@@ -40,7 +40,7 @@ Everything planned for 2.0.1, plus a redesigned side panel.
 ## Unreleased
 
 Four bugs reported from a real application, all with a reproduction in
-`tools/tests/` (see SHARED_TASK_NOTES.md, F12–F15).
+`tools/tests/` (see notes/SHARED_TASK_NOTES.md, F12–F15).
 
 ### Fixed
 
@@ -140,3 +140,22 @@ until you tick it once and save. This is deliberate: the old behaviour asserted
 your age on a legal document on your behalf, and the same wording was shared
 with the work-authorization keywords, so unticking "Legally Authorized to Work"
 could answer *No* to a question about your age.
+
+## Earlier versions
+
+### 2.0
+- Optional cloud account (email or Google): profile sync, application tracker, resume versions
+- AI features on request (Claude on Amazon Bedrock): resume to profile, Draft answers, match score, answer library
+- Web dashboard: application flow by industry / company / role, Insights, application table
+- Honest fill report: every field reported as filled, failed or skipped, with the reason
+- Workday: nested "How did you hear about us" menus, questions answered from the profile (graduation date, major, GPA, languages), Hispanic or Latino on combined race questions, veteran status
+- Never clicks a dropdown menu left open by the previous question
+
+### 1.4
+- Batch of Workday autofill fixes
+
+### 1.2
+- Added Greenhouse support (optional, privacy-first)
+- Enhanced Job Preferences UI
+- Master toggle for auto-declining disclosures
+- Improved form detection and multi-page support

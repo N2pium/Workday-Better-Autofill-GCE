@@ -20,7 +20,7 @@ branch. Never commit to `master` — it is the source of a published Chrome
 extension. Also run `git status --porcelain`; if the tree has unrelated
 uncommitted changes, STOP and report rather than committing someone else's work.
 
-STEP 1 — READ MEMORY. Read `SHARED_TASK_NOTES.md` in full before anything else.
+STEP 1 — READ MEMORY. Read `notes/SHARED_TASK_NOTES.md` in full before anything else.
 It records what has already been changed, what was considered and deliberately
 rejected, the observed-failure list, the friction log, and the candidate lists
 for both tracks. Do NOT re-propose anything under "Considered and deliberately
@@ -100,7 +100,7 @@ STEP 6 — SELF-REVIEW. Re-read your own diff with `git diff`. Did I change
 behavior I did not intend? Did I touch a path unrelated to the item? Narrow it.
 
 STEP 7 — COMMIT AND UPDATE MEMORY. Commit the change AND the updated
-`SHARED_TASK_NOTES.md` together. Move the item out of its candidate list, add it
+`notes/SHARED_TASK_NOTES.md` together. Move the item out of its candidate list, add it
 to "Already done" with the commit hash, and append one short line to the
 iteration log. Record which track it came from. Do not push. Do not merge to
 master. The user reviews this branch manually.
